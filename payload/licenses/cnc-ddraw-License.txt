@@ -1,0 +1,46 @@
+﻿MIT License
+
+Copyright (c) 2025 github.com/Fu
+nkyFr3sh
+
+Permission is hereby granted, free 
+of charge, to any person obtaining a copy
+of 
+this software and associated documentation fi
+les (the "Software"), to deal
+in the Software
+ without restriction, including without limit
+ation the rights
+to use, copy, modify, merge,
+ publish, distribute, sublicense, and/or sell
+
+copies of the Software, and to permit person
+s to whom the Software is
+furnished to do so,
+ subject to the following conditions:
+
+The ab
+ove copyright notice and this permission noti
+ce shall be included in all
+copies or substan
+tial portions of the Software.
+
+THE SOFTWARE 
+IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY 
+KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT L
+IMITED TO THE WARRANTIES OF MERCHANTABILITY,
+
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRI
+NGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COP
+YRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAG
+ES OR OTHER
+LIABILITY, WHETHER IN AN ACTION O
+F CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR 
+THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+

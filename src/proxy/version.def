@@ -1,0 +1,10 @@
+LIBRARY version
+EXPORTS
+    GetFileVersionInfoA=Proxy_GetFileVersionInfoA
+    GetFileVersionInfoSizeA=Proxy_GetFileVersionInfoSizeA
+    VerQueryValueA=Proxy_VerQueryValueA
+    GetFileVersionInfoW=Proxy_GetFileVersionInfoW
+    GetFileVersionInfoSizeW=Proxy_GetFileVersionInfoSizeW
+    VerQueryValueW=Proxy_VerQueryValueW
+    VerLanguageNameA=Proxy_VerLanguageNameA
+    VerLanguageNameW=Proxy_VerLanguageNameW
