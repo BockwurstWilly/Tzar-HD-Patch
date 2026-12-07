@@ -1,6 +1,7 @@
 /*
- * Tzar: The Burden of the Crown - HD Patch (version.dll proxy)
+ * Tzar: The Burden of the Crown - HD Patch (wsock32.dll proxy)
  * In-memory byte-pattern patches for Tzar.exe (GOG / Steam 1.10).
+ * All Winsock imports are forwarded natively to ws2_32.dll via wsock32.def.
  * No CRT dependency; compiled as 32-bit x86 DLL.
  *
  * License: PolyForm Noncommercial 1.0.0
@@ -9,85 +10,31 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
+#pragma comment(linker, "/export:accept=ws2_32.accept,@1")
+#pragma comment(linker, "/export:bind=ws2_32.bind,@2")
+#pragma comment(linker, "/export:closesocket=ws2_32.closesocket,@3")
+#pragma comment(linker, "/export:connect=ws2_32.connect,@4")
+#pragma comment(linker, "/export:getpeername=ws2_32.getpeername,@5")
+#pragma comment(linker, "/export:getsockname=ws2_32.getsockname,@6")
+#pragma comment(linker, "/export:htons=ws2_32.htons,@9")
+#pragma comment(linker, "/export:ioctlsocket=ws2_32.ioctlsocket,@12")
+#pragma comment(linker, "/export:listen=ws2_32.listen,@13")
+#pragma comment(linker, "/export:recvfrom=ws2_32.recvfrom,@17")
+#pragma comment(linker, "/export:sendto=ws2_32.sendto,@20")
+#pragma comment(linker, "/export:setsockopt=ws2_32.setsockopt,@21")
+#pragma comment(linker, "/export:socket=ws2_32.socket,@23")
+#pragma comment(linker, "/export:gethostbyname=ws2_32.gethostbyname,@52")
+#pragma comment(linker, "/export:WSAAsyncSelect=ws2_32.WSAAsyncSelect,@101")
+#pragma comment(linker, "/export:WSAGetLastError=ws2_32.WSAGetLastError,@111")
+#pragma comment(linker, "/export:WSAStartup=ws2_32.WSAStartup,@115")
+#pragma comment(linker, "/export:WSACleanup=ws2_32.WSACleanup,@116")
+
 #pragma function(memcpy)
 void * __cdecl memcpy(void *dst, const void *src, size_t n) {
     BYTE *d = (BYTE *)dst;
     const BYTE *s = (const BYTE *)src;
     while (n--) *d++ = *s++;
     return dst;
-}
-
-/* ---- Real version.dll forwarding ---- */
-static HMODULE g_realVersion = NULL;
-
-typedef BOOL  (WINAPI *PFN_GetFileVersionInfoA)(LPCSTR, DWORD, DWORD, LPVOID);
-typedef DWORD (WINAPI *PFN_GetFileVersionInfoSizeA)(LPCSTR, LPDWORD);
-typedef BOOL  (WINAPI *PFN_VerQueryValueA)(LPCVOID, LPCSTR, LPVOID*, PUINT);
-typedef BOOL  (WINAPI *PFN_GetFileVersionInfoW)(LPCWSTR, DWORD, DWORD, LPVOID);
-typedef DWORD (WINAPI *PFN_GetFileVersionInfoSizeW)(LPCWSTR, LPDWORD);
-typedef BOOL  (WINAPI *PFN_VerQueryValueW)(LPCVOID, LPCWSTR, LPVOID*, PUINT);
-typedef DWORD (WINAPI *PFN_VerLanguageNameA)(DWORD, LPSTR, DWORD);
-typedef DWORD (WINAPI *PFN_VerLanguageNameW)(DWORD, LPWSTR, DWORD);
-
-static PFN_GetFileVersionInfoA     pGetFileVersionInfoA;
-static PFN_GetFileVersionInfoSizeA pGetFileVersionInfoSizeA;
-static PFN_VerQueryValueA          pVerQueryValueA;
-static PFN_GetFileVersionInfoW     pGetFileVersionInfoW;
-static PFN_GetFileVersionInfoSizeW pGetFileVersionInfoSizeW;
-static PFN_VerQueryValueW          pVerQueryValueW;
-static PFN_VerLanguageNameA        pVerLanguageNameA;
-static PFN_VerLanguageNameW        pVerLanguageNameW;
-
-static void LoadRealVersion(void) {
-    char sysDir[MAX_PATH];
-    UINT n;
-    if (g_realVersion) return;
-    n = GetSystemDirectoryA(sysDir, MAX_PATH - 16);
-    if (n == 0 || n >= MAX_PATH - 16) return;
-    lstrcatA(sysDir, "\\version.dll");
-    g_realVersion = LoadLibraryA(sysDir);
-    if (!g_realVersion) return;
-    pGetFileVersionInfoA     = (PFN_GetFileVersionInfoA)GetProcAddress(g_realVersion, "GetFileVersionInfoA");
-    pGetFileVersionInfoSizeA = (PFN_GetFileVersionInfoSizeA)GetProcAddress(g_realVersion, "GetFileVersionInfoSizeA");
-    pVerQueryValueA          = (PFN_VerQueryValueA)GetProcAddress(g_realVersion, "VerQueryValueA");
-    pGetFileVersionInfoW     = (PFN_GetFileVersionInfoW)GetProcAddress(g_realVersion, "GetFileVersionInfoW");
-    pGetFileVersionInfoSizeW = (PFN_GetFileVersionInfoSizeW)GetProcAddress(g_realVersion, "GetFileVersionInfoSizeW");
-    pVerQueryValueW          = (PFN_VerQueryValueW)GetProcAddress(g_realVersion, "VerQueryValueW");
-    pVerLanguageNameA        = (PFN_VerLanguageNameA)GetProcAddress(g_realVersion, "VerLanguageNameA");
-    pVerLanguageNameW        = (PFN_VerLanguageNameW)GetProcAddress(g_realVersion, "VerLanguageNameW");
-}
-
-BOOL WINAPI Proxy_GetFileVersionInfoA(LPCSTR a, DWORD b, DWORD c, LPVOID d) {
-    LoadRealVersion();
-    return pGetFileVersionInfoA ? pGetFileVersionInfoA(a, b, c, d) : FALSE;
-}
-DWORD WINAPI Proxy_GetFileVersionInfoSizeA(LPCSTR a, LPDWORD b) {
-    LoadRealVersion();
-    return pGetFileVersionInfoSizeA ? pGetFileVersionInfoSizeA(a, b) : 0;
-}
-BOOL WINAPI Proxy_VerQueryValueA(LPCVOID a, LPCSTR b, LPVOID *c, PUINT d) {
-    LoadRealVersion();
-    return pVerQueryValueA ? pVerQueryValueA(a, b, c, d) : FALSE;
-}
-BOOL WINAPI Proxy_GetFileVersionInfoW(LPCWSTR a, DWORD b, DWORD c, LPVOID d) {
-    LoadRealVersion();
-    return pGetFileVersionInfoW ? pGetFileVersionInfoW(a, b, c, d) : FALSE;
-}
-DWORD WINAPI Proxy_GetFileVersionInfoSizeW(LPCWSTR a, LPDWORD b) {
-    LoadRealVersion();
-    return pGetFileVersionInfoSizeW ? pGetFileVersionInfoSizeW(a, b) : 0;
-}
-BOOL WINAPI Proxy_VerQueryValueW(LPCVOID a, LPCWSTR b, LPVOID *c, PUINT d) {
-    LoadRealVersion();
-    return pVerQueryValueW ? pVerQueryValueW(a, b, c, d) : FALSE;
-}
-DWORD WINAPI Proxy_VerLanguageNameA(DWORD a, LPSTR b, DWORD c) {
-    LoadRealVersion();
-    return pVerLanguageNameA ? pVerLanguageNameA(a, b, c) : 0;
-}
-DWORD WINAPI Proxy_VerLanguageNameW(DWORD a, LPWSTR b, DWORD c) {
-    LoadRealVersion();
-    return pVerLanguageNameW ? pVerLanguageNameW(a, b, c) : 0;
 }
 
 /* ---- Minimal logging (no CRT) ---- */
@@ -166,7 +113,7 @@ static BOOL EndsWithIgnoreCase(const char *str, const char *suffix) {
     return TRUE;
 }
 
-static void ApplyPatches(HMODULE hSelf) {
+static void ApplyPatches(void) {
     char exePath[MAX_PATH];
     char iniPath[MAX_PATH];
     char logPath[MAX_PATH];
@@ -180,12 +127,10 @@ static void ApplyPatches(HMODULE hSelf) {
     DWORD textSize = 0;
     BYTE *hit;
 
-    (void)hSelf;
-
     if (!GetModuleFileNameA(NULL, exePath, MAX_PATH)) return;
     if (!EndsWithIgnoreCase(exePath, "\\tzar.exe") &&
         !EndsWithIgnoreCase(exePath, "\\tzar_.exe")) {
-        return; /* Only patch the game executable, not Setup.exe or TzarEdit.exe */
+        return; /* Only patch the game executable */
     }
 
     for (i = 0; exePath[i]; i++) {
@@ -211,7 +156,7 @@ static void ApplyPatches(HMODULE hSelf) {
     if (debugLog) {
         g_logFile = CreateFileA(logPath, GENERIC_WRITE, FILE_SHARE_READ, NULL,
                                 CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-        LogStr("TzarHD version.dll proxy loaded\r\n");
+        LogStr("TzarHD wsock32.dll proxy loaded\r\n");
         LogStr("  Width="); LogDec(width);
         LogStr(" SkipConfigCheck="); LogDec(skipConfig);
         LogStr(" SkipLogos="); LogDec(skipLogos);
@@ -219,7 +164,6 @@ static void ApplyPatches(HMODULE hSelf) {
         LogStr("\r\n");
     }
 
-    /* Locate .text section of Tzar.exe */
     hMain = GetModuleHandleA(NULL);
     dos = (IMAGE_DOS_HEADER *)hMain;
     if (dos->e_magic != IMAGE_DOS_SIGNATURE) return;
@@ -250,8 +194,8 @@ static void ApplyPatches(HMODULE hSelf) {
         static const BYTE nops[2] = { 0x90, 0x90 };
         hit = FindUniquePattern(textBase, textSize, patCfg, sizeof(patCfg));
         if (hit) {
-            PatchBytes(hit + 16, nops, 2); /* ignore CheckSoundDevices mismatch */
-            PatchBytes(hit + 25, nops, 2); /* ignore CheckVideoDevices mismatch */
+            PatchBytes(hit + 16, nops, 2);
+            PatchBytes(hit + 25, nops, 2);
             LogStr("OK: SkipConfigCheck patched at "); LogHex((DWORD)hit); LogStr("\r\n");
         } else {
             LogStr("WARN: SkipConfigCheck pattern not found\r\n");
@@ -342,8 +286,7 @@ BOOL WINAPI DllMain(HINSTANCE hInst, DWORD reason, LPVOID reserved) {
     (void)reserved;
     if (reason == DLL_PROCESS_ATTACH) {
         DisableThreadLibraryCalls(hInst);
-        LoadRealVersion();
-        ApplyPatches(hInst);
+        ApplyPatches();
     }
     return TRUE;
 }
