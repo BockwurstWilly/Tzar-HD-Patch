@@ -491,7 +491,8 @@ namespace TzarHD
 
         private void LaunchGame()
         {
-            string exe = Path.Combine(_gameDir, "Tzar.exe");
+            string exe = Path.Combine(_gameDir, "Tzar_.exe");
+            if (!File.Exists(exe)) exe = Path.Combine(_gameDir, "Tzar.exe");
             if (!File.Exists(exe))
             {
                 MessageBox.Show(L.T("Tzar.exe nicht gefunden.", "Tzar.exe not found."), Text, MessageBoxButtons.OK, MessageBoxIcon.Error);

@@ -38,12 +38,18 @@ void * __cdecl memcpy(void *dst, const void *src, size_t n) {
 }
 
 /* ---- Minimal logging (no CRT) ---- */
-static HANDLE g_logFile = INVALID_HANDLE_VALUE;
+static char g_logPath[MAX_PATH];
+static int  g_logEnabled = 0;
 
 static void LogStr(const char *s) {
+    HANDLE f;
     DWORD written;
-    if (g_logFile == INVALID_HANDLE_VALUE) return;
-    WriteFile(g_logFile, s, (DWORD)lstrlenA(s), &written, NULL);
+    if (!g_logEnabled || g_logPath[0] == 0) return;
+    f = CreateFileA(g_logPath, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                    NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (f == INVALID_HANDLE_VALUE) return;
+    WriteFile(f, s, (DWORD)lstrlenA(s), &written, NULL);
+    CloseHandle(f);
 }
 
 static void LogHex(DWORD v) {
@@ -113,6 +119,87 @@ static BOOL EndsWithIgnoreCase(const char *str, const char *suffix) {
     return TRUE;
 }
 
+/* ---- Optional MIDI IAT debug hooks (active only when [Debug] Log=1) ---- */
+typedef UINT (WINAPI *PFN_midiStreamOpen)(LPVOID, LPUINT, DWORD, DWORD_PTR, DWORD_PTR, DWORD);
+typedef UINT (WINAPI *PFN_midiStreamProperty)(LPVOID, LPBYTE, DWORD);
+typedef UINT (WINAPI *PFN_midiStreamRestart)(LPVOID);
+typedef UINT (WINAPI *PFN_midiOutGetNumDevs)(void);
+
+static PFN_midiStreamOpen     g_origMidiStreamOpen     = NULL;
+static PFN_midiStreamProperty g_origMidiStreamProperty = NULL;
+static PFN_midiStreamRestart  g_origMidiStreamRestart  = NULL;
+static PFN_midiOutGetNumDevs  g_origMidiOutGetNumDevs  = NULL;
+
+static UINT WINAPI Hook_midiStreamOpen(LPVOID phms, LPUINT puDevId, DWORD cMidi,
+                                       DWORD_PTR dwCb, DWORD_PTR dwInst, DWORD fdwOpen) {
+    UINT inDev = puDevId ? *puDevId : 0xDEAD;
+    UINT rc = g_origMidiStreamOpen(phms, puDevId, cMidi, dwCb, dwInst, fdwOpen);
+    LogStr("MIDI: midiStreamOpen(inDev="); LogDec((int)inDev);
+    LogStr(", flags="); LogHex(fdwOpen);
+    LogStr(") -> rc="); LogDec((int)rc);
+    if (puDevId) { LogStr(" outDev="); LogDec((int)*puDevId); }
+    LogStr("\r\n");
+    return rc;
+}
+
+static UINT WINAPI Hook_midiStreamProperty(LPVOID hms, LPBYTE lpprop, DWORD dwProp) {
+    UINT rc = g_origMidiStreamProperty(hms, lpprop, dwProp);
+    LogStr("MIDI: midiStreamProperty(prop="); LogHex(dwProp);
+    LogStr(") -> rc="); LogDec((int)rc); LogStr("\r\n");
+    return rc;
+}
+
+static UINT WINAPI Hook_midiStreamRestart(LPVOID hms) {
+    UINT rc = g_origMidiStreamRestart(hms);
+    LogStr("MIDI: midiStreamRestart() -> rc="); LogDec((int)rc); LogStr("\r\n");
+    return rc;
+}
+
+static UINT WINAPI Hook_midiOutGetNumDevs(void) {
+    UINT n = g_origMidiOutGetNumDevs();
+    LogStr("MIDI: midiOutGetNumDevs() -> "); LogDec((int)n); LogStr("\r\n");
+    return n;
+}
+
+static void HookWinmmIat(HMODULE hMain) {
+    IMAGE_DOS_HEADER *dos = (IMAGE_DOS_HEADER *)hMain;
+    IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)((BYTE *)hMain + dos->e_lfanew);
+    DWORD impRva = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT].VirtualAddress;
+    IMAGE_IMPORT_DESCRIPTOR *imp;
+    if (!impRva) return;
+    imp = (IMAGE_IMPORT_DESCRIPTOR *)((BYTE *)hMain + impRva);
+    for (; imp->Name; imp++) {
+        const char *dll = (const char *)((BYTE *)hMain + imp->Name);
+        if (!EndsWithIgnoreCase(dll, "winmm.dll")) continue;
+        {
+            IMAGE_THUNK_DATA *orig = (IMAGE_THUNK_DATA *)((BYTE *)hMain + imp->OriginalFirstThunk);
+            IMAGE_THUNK_DATA *iat  = (IMAGE_THUNK_DATA *)((BYTE *)hMain + imp->FirstThunk);
+            for (; orig->u1.AddressOfData; orig++, iat++) {
+                IMAGE_IMPORT_BY_NAME *ibn;
+                if (orig->u1.Ordinal & IMAGE_ORDINAL_FLAG) continue;
+                ibn = (IMAGE_IMPORT_BY_NAME *)((BYTE *)hMain + orig->u1.AddressOfData);
+                if (lstrcmpA((const char *)ibn->Name, "midiStreamOpen") == 0) {
+                    void *fn = (void *)Hook_midiStreamOpen;
+                    g_origMidiStreamOpen = (PFN_midiStreamOpen)(void *)iat->u1.Function;
+                    PatchBytes(&iat->u1.Function, &fn, sizeof(fn));
+                } else if (lstrcmpA((const char *)ibn->Name, "midiStreamProperty") == 0) {
+                    void *fn = (void *)Hook_midiStreamProperty;
+                    g_origMidiStreamProperty = (PFN_midiStreamProperty)(void *)iat->u1.Function;
+                    PatchBytes(&iat->u1.Function, &fn, sizeof(fn));
+                } else if (lstrcmpA((const char *)ibn->Name, "midiStreamRestart") == 0) {
+                    void *fn = (void *)Hook_midiStreamRestart;
+                    g_origMidiStreamRestart = (PFN_midiStreamRestart)(void *)iat->u1.Function;
+                    PatchBytes(&iat->u1.Function, &fn, sizeof(fn));
+                } else if (lstrcmpA((const char *)ibn->Name, "midiOutGetNumDevs") == 0) {
+                    void *fn = (void *)Hook_midiOutGetNumDevs;
+                    g_origMidiOutGetNumDevs = (PFN_midiOutGetNumDevs)(void *)iat->u1.Function;
+                    PatchBytes(&iat->u1.Function, &fn, sizeof(fn));
+                }
+            }
+        }
+    }
+}
+
 static void ApplyPatches(void) {
     char exePath[MAX_PATH];
     char iniPath[MAX_PATH];
@@ -154,8 +241,9 @@ static void ApplyPatches(void) {
     debugLog   = (int)GetPrivateProfileIntA("Debug", "Log", 0, iniPath);
 
     if (debugLog) {
-        g_logFile = CreateFileA(logPath, GENERIC_WRITE, FILE_SHARE_READ, NULL,
-                                CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+        lstrcpyA(g_logPath, logPath);
+        g_logEnabled = 1;
+        DeleteFileA(g_logPath);
         LogStr("TzarHD wsock32.dll proxy loaded\r\n");
         LogStr("  Width="); LogDec(width);
         LogStr(" SkipConfigCheck="); LogDec(skipConfig);
@@ -276,9 +364,9 @@ static void ApplyPatches(void) {
         }
     }
 
-    if (g_logFile != INVALID_HANDLE_VALUE) {
-        CloseHandle(g_logFile);
-        g_logFile = INVALID_HANDLE_VALUE;
+    if (debugLog) {
+        HookWinmmIat(hMain);
+        LogStr("OK: MIDI IAT debug hooks installed\r\n");
     }
 }
 

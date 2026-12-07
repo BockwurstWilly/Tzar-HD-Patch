@@ -439,6 +439,7 @@ namespace TzarHD
             dd.Set("ddraw", "resolutions", "2");
             dd.Set("ddraw", "inject_resolution", width > 1024 ? (width + "x768") : "");
             dd.Set("Tzar", "adjmouse", "true");
+            dd.Set("Tzar_", "adjmouse", "true");
             dd.Save(Path.Combine(gameDir, "ddraw.ini"));
 
             // 3. tzar.ini
@@ -452,6 +453,7 @@ namespace TzarHD
             tz.Set("SOUND", "USEDIRECTSOUND", "1");
             tz.Set("SOUND", "SOUNDDEVICE", "0");
             tz.Set("SOUND", "SOUNDDEVICEDX", "0");
+            tz.Set("SOUND", "SOUNDDEVICEMIDI", "0");
             tz.Set("SOUND", "SOUND", Sound ? "1" : "0");
             tz.Set("SOUND", "EAX", Eax ? "1" : "0");
             tz.Set("SOUND", "USE3DMIXER", Eax ? "1" : "0");

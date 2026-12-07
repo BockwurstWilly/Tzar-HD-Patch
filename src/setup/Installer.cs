@@ -28,7 +28,7 @@ namespace TzarHD
 
         public static string Install(string gameDir, bool createDesktop, bool createStartMenu)
         {
-            if (Process.GetProcessesByName("Tzar").Length > 0)
+            if (Process.GetProcessesByName("Tzar").Length > 0 || Process.GetProcessesByName("Tzar_").Length > 0)
                 return L.T("Bitte zuerst Tzar beenden.", "Please close Tzar first.");
 
             string chk = Game.Check(gameDir);
@@ -134,7 +134,17 @@ namespace TzarHD
                 }
             }
 
-            // 6. Record runtime-created files so uninstall deletes them cleanly
+            // 6. Create Tzar_.exe copy on GOG installs to bypass GOG's EmulateHeap SDB shim
+            //    (which breaks Win11 MIDI device enumeration in winmmbase.dll). Tracked in files.txt.
+            string tzarExe = Path.Combine(gameDir, "Tzar.exe");
+            string tzarAlt = Path.Combine(gameDir, "Tzar_.exe");
+            if (File.Exists(tzarExe) && (!File.Exists(tzarAlt) || oldFiles.Contains("Tzar_.exe")))
+            {
+                FileUtil.WriteAtomic(tzarAlt, File.ReadAllBytes(tzarExe));
+                newFiles.Add("Tzar_.exe");
+            }
+
+            // Record runtime-created files so uninstall deletes them cleanly
             foreach (string rf in RuntimeFiles) newFiles.Add(rf);
 
             // 7. Apply settings (writes TzarHD.ini, ddraw.ini, tzar.ini, widens HUD BMP + LAYOUT.INI)
@@ -203,7 +213,7 @@ namespace TzarHD
 
         public static string Uninstall(string gameDir)
         {
-            if (Process.GetProcessesByName("Tzar").Length > 0)
+            if (Process.GetProcessesByName("Tzar").Length > 0 || Process.GetProcessesByName("Tzar_").Length > 0)
                 return L.T("Bitte zuerst Tzar beenden.", "Please close Tzar first.");
 
             string hdDir = Path.Combine(gameDir, "_HDPatch");

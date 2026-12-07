@@ -5,7 +5,7 @@ namespace TzarHD
 {
     public static class AppInfo
     {
-        public const string Version = "1.0.0";
+        public const string Version = "1.0.1";
         public const string GameTitle = "Tzar: The Burden of the Crown";
         public const string RepoOwner = "BockwurstWilly";
         public const string RepoName = "Tzar-HD-Patch";

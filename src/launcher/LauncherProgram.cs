@@ -53,7 +53,8 @@ namespace TzarHD
             {
                 var b = Screen.PrimaryScreen.Bounds;
                 cfg.ApplyToGame(gameDir, b.Width, b.Height);
-                string exe = Path.Combine(gameDir, "Tzar.exe");
+                string exe = Path.Combine(gameDir, "Tzar_.exe");
+                if (!File.Exists(exe)) exe = Path.Combine(gameDir, "Tzar.exe");
                 if (!File.Exists(exe)) return 1;
                 Process.Start(new ProcessStartInfo(exe) { WorkingDirectory = gameDir, UseShellExecute = true });
                 return 0;
