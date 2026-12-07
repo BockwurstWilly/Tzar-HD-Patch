@@ -1,0 +1,19 @@
+# Arbeitsnotizen & Übergaben (lokal / Werkstatt-Archiv, nie ins öffentliche Repo)
+STAND.md
+docs/NOTES.md
+docs/RECON.md
+docs/original-hashes.txt
+
+# Build-Ausgabe, Werkzeuge & Spielkopien
+out/
+testgame/
+reference/
+Werkzeuge/
+*.exe
+*.dll
+*.zip
+*.log
+*.pdb
+*.obj
+*.lib
+*.exp
