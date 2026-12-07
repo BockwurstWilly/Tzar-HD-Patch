@@ -1,0 +1,10 @@
+Tzar: The Burden of the Crown - HD Patch (v1.0.0)
+Third-Party Components & Licenses
+
+1. cnc-ddraw (by FunkyFr3sh)
+   - License: BSD-2-Clause (see payload/licenses/cnc-ddraw-License.txt)
+   - Source: https://github.com/FunkyFr3sh/cnc-ddraw
+
+2. DSOAL & OpenAL Soft
+   - License: LGPL-2.0 (see payload/licenses/DSOAL-License.txt, OpenALSoft-License.txt)
+   - Source: https://github.com/kcat/dsoal / https://openal-soft.org/
