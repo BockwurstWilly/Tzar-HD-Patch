@@ -2,7 +2,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $out  = Join-Path $root 'out'
 $rel  = Join-Path $out 'release'
-$ver  = '1.0.2'
+$ver  = '1.0.3'
 
 New-Item -ItemType Directory -Force -Path $out, $rel | Out-Null
 

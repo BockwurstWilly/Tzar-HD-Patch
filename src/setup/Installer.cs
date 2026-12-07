@@ -157,10 +157,12 @@ namespace TzarHD
             if (!selfExe.Equals(uninstExe, StringComparison.OrdinalIgnoreCase))
                 FileUtil.WriteAtomic(uninstExe, File.ReadAllBytes(selfExe));
 
-            // 9. Shortcuts
+            // 9. Shortcuts (use high-res icon from installed game folder, never ship game art)
             string launcherExe = Path.Combine(gameDir, AppInfo.LauncherExeName);
+            string gogIco = Path.Combine(gameDir, "goggame-1207659252.ico");
+            string iconLoc = File.Exists(gogIco) ? (gogIco + ",0") : (Path.Combine(gameDir, "Tzar.exe") + ",0");
             string gameLnk = Path.Combine(gameDir, "Tzar - HD Launcher.lnk");
-            CreateShortcut(gameLnk, launcherExe, "", gameDir, launcherExe);
+            CreateShortcut(gameLnk, launcherExe, "", gameDir, iconLoc);
             newFiles.Add("Tzar - HD Launcher.lnk");
 
             var instIni = new IniFile(instIniPath, Encoding.UTF8);
@@ -172,14 +174,14 @@ namespace TzarHD
             if (createDesktop)
             {
                 string desk = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-                CreateShortcut(Path.Combine(desk, "Tzar - HD Launcher.lnk"), launcherExe, "", gameDir, launcherExe);
+                CreateShortcut(Path.Combine(desk, "Tzar - HD Launcher.lnk"), launcherExe, "", gameDir, iconLoc);
             }
             if (createStartMenu)
             {
                 string sm = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Tzar HD Patch");
                 Directory.CreateDirectory(sm);
-                CreateShortcut(Path.Combine(sm, "Tzar - HD Launcher.lnk"), launcherExe, "", gameDir, launcherExe);
-                CreateShortcut(Path.Combine(sm, "Tzar HD Patch entfernen.lnk"), uninstExe, "/uninstall /dir=\"" + gameDir + "\"", gameDir, uninstExe);
+                CreateShortcut(Path.Combine(sm, "Tzar - HD Launcher.lnk"), launcherExe, "", gameDir, iconLoc);
+                CreateShortcut(Path.Combine(sm, "Tzar HD Patch entfernen.lnk"), uninstExe, "/uninstall /dir=\"" + gameDir + "\"", gameDir, iconLoc);
             }
 
             // 10. Save files.txt
@@ -329,7 +331,7 @@ namespace TzarHD
                 st.InvokeMember("TargetPath", BindingFlags.SetProperty, null, sc, new object[] { target });
                 st.InvokeMember("Arguments", BindingFlags.SetProperty, null, sc, new object[] { args });
                 st.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, sc, new object[] { workDir });
-                st.InvokeMember("IconLocation", BindingFlags.SetProperty, null, sc, new object[] { icon + ",0" });
+                st.InvokeMember("IconLocation", BindingFlags.SetProperty, null, sc, new object[] { icon });
                 st.InvokeMember("Save", BindingFlags.InvokeMethod, null, sc, null);
             }
             catch { }

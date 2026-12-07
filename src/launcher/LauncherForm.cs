@@ -60,8 +60,10 @@ namespace TzarHD
 
             try
             {
+                string gogIco = Path.Combine(gameDir, "goggame-1207659252.ico");
                 string exe = Path.Combine(gameDir, "Tzar.exe");
-                if (File.Exists(exe)) Icon = Icon.ExtractAssociatedIcon(exe);
+                if (File.Exists(gogIco)) Icon = new Icon(gogIco);
+                else if (File.Exists(exe)) Icon = Icon.ExtractAssociatedIcon(exe);
             }
             catch { }
 
@@ -99,9 +101,13 @@ namespace TzarHD
 
             _lblStatus = new Label
             {
-                Left = 18, Top = 8, Width = 440, Height = 20,
+                Left = 18, Top = 8, Width = 470, Height = 20,
                 ForeColor = Theme.BrassBright, Font = Theme.Ui(8.5f, FontStyle.Bold),
                 Text = ""
+            };
+            _lblStatus.Click += delegate
+            {
+                if (_pendingUpdate != null) SwitchPage(3);
             };
             footer.Controls.Add(_lblStatus);
 
@@ -514,11 +520,12 @@ namespace TzarHD
             Close();
         }
 
-        private void ShowStatus(string msg)
+        private void ShowStatus(string msg, bool persistent = false)
         {
             _lblStatus.Text = msg;
+            _lblStatus.Cursor = persistent ? Cursors.Hand : Cursors.Default;
             _statusTimer.Stop();
-            _statusTimer.Start();
+            if (!persistent) _statusTimer.Start();
         }
 
         public void TriggerDailyUpdateCheck()
@@ -552,7 +559,7 @@ namespace TzarHD
                             _btnUpdInstall.Visible = true;
                             _lblUpdStatus.Left = 340;
                             _lblUpdStatus.Text = L.T("Neue Version verfügbar.", "New version available.");
-                            ShowStatus(L.T("Update " + res.LatestVersion + " verfügbar (siehe Info).", "Update " + res.LatestVersion + " available (see Info)."));
+                            ShowStatus(L.T("Update " + res.LatestVersion + " verfügbar – klicken für Info", "Update " + res.LatestVersion + " available – click for Info"), true);
                         }
                         else if (manual)
                         {
