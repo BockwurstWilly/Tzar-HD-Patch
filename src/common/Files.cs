@@ -459,6 +459,8 @@ namespace TzarHD
             tz.Set("SOUND", "USE3DMIXER", Eax ? "1" : "0");
             tz.Set("SOUND", "CDAUDIO", "0");
             tz.Set("SOUND", "MUSIC", Music ? "1" : "0");
+            tz.Set("SOUND", "STARTSONG", "1");
+            tz.Set("SOUND", "ENDSONG", "10");
             tz.Set("SOUND", "PLAYNATURESOUNDS", NatureSounds ? "1" : "0");
             tz.Set("SOUND", "PLAYBUILDINGSOUNDS", BuildingSounds ? "1" : "0");
             tz.Set("SOUND", "PLAYUNITSOUNDS", UnitSounds ? "1" : "0");
