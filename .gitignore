@@ -3,6 +3,9 @@ STAND.md
 docs/NOTES.md
 docs/RECON.md
 docs/original-hashes.txt
+docs/launcher-mockups.html
+payload/cnc-ddraw/
+payload/dsoal/
 
 # Build-Ausgabe, Werkzeuge & Spielkopien
 out/

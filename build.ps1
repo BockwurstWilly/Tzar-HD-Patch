@@ -83,6 +83,8 @@ $relStage = Join-Path $out 'release_stage'
 if (Test-Path $relStage) { Remove-Item $relStage -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $relStage, (Join-Path $relStage 'Lizenzen - Licenses') | Out-Null
 Copy-Item $setupExe (Join-Path $relStage 'TzarHD_Setup.exe')
+Copy-Item (Join-Path $root 'Liesmich - Readme.txt') (Join-Path $relStage 'Liesmich - Readme.txt')
+Copy-Item (Join-Path $root 'LICENSE') (Join-Path $relStage 'LICENSE.txt')
 Copy-Item (Join-Path $root 'THIRD-PARTY.txt') (Join-Path $relStage 'THIRD-PARTY.txt')
 Copy-Item (Join-Path $root 'payload\licenses\*') (Join-Path $relStage 'Lizenzen - Licenses\')
 $relZip = Join-Path $rel "TzarHD_Patch_$ver.zip"
