@@ -26,10 +26,47 @@ namespace TzarHD
             "cnc-ddraw.log"
         };
 
+        /// <summary>Optional progress report for the setup window (step text, 0..1). Display only.</summary>
+        public static Action<string, float> Progress;
+
+        static void Report(string step, float f)
+        {
+            var p = Progress;
+            if (p != null) p(step, f);
+        }
+
+        /// <summary>
+        /// True while a launcher from this game folder is still running (waits up to 8 s, because the launcher closes
+        /// itself when it starts an update or the uninstall). Replacing a running EXE would leave a "~RF*.TMP" file.
+        /// </summary>
+        static bool LauncherRunning(string gameDir)
+        {
+            string want = Path.Combine(gameDir, AppInfo.LauncherExeName);
+            int self = Process.GetCurrentProcess().Id;
+            for (int t = 0; t < 32; t++)
+            {
+                bool found = false;
+                foreach (var p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(AppInfo.LauncherExeName)))
+                {
+                    try
+                    {
+                        if (p.Id != self && string.Equals(p.MainModule.FileName, want, StringComparison.OrdinalIgnoreCase)) found = true;
+                    }
+                    catch (Exception) { }
+                    finally { p.Dispose(); }
+                }
+                if (!found) return false;
+                Thread.Sleep(250);
+            }
+            return true;
+        }
+
         public static string Install(string gameDir, bool createDesktop, bool createStartMenu)
         {
             if (Process.GetProcessesByName("Tzar").Length > 0 || Process.GetProcessesByName("Tzar_").Length > 0)
                 return L.T("Bitte zuerst Tzar beenden.", "Please close Tzar first.");
+            if (LauncherRunning(gameDir))
+                return L.T("Bitte schließe zuerst den HD Launcher.", "Please close the HD Launcher first.");
 
             string chk = Game.Check(gameDir);
             if (chk != null) return chk;
@@ -41,6 +78,7 @@ namespace TzarHD
             string instIniPath = Path.Combine(hdDir, "install.ini");
             bool isUpdate = File.Exists(instIniPath);
 
+            Report("Reading settings …", 0.00f);
             // 1. Load existing settings BEFORE touching any files on update
             Settings cfg = isUpdate ? Settings.Load(gameDir) : new Settings();
 
@@ -48,6 +86,7 @@ namespace TzarHD
             Directory.CreateDirectory(bakDir);
             Directory.CreateDirectory(docDir);
 
+            Report("Checking previous installation …", 0.09f);
             // 2. Track previous files for clean update
             var oldFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             if (File.Exists(filesTxt))
@@ -59,6 +98,7 @@ namespace TzarHD
                 }
             }
 
+            Report("Backing up original files …", 0.18f);
             // 3. Back up modified originals ONCE (never overwrite existing backup)
             foreach (string rel in ModifiedOriginals)
             {
@@ -71,6 +111,7 @@ namespace TzarHD
                 }
             }
 
+            Report("Extracting patch files …", 0.27f);
             // 4. Extract embedded payload.zip
             var newFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             long totalBytes = 0;
@@ -114,6 +155,7 @@ namespace TzarHD
                 }
             }
 
+            Report("Removing obsolete files …", 0.36f);
             // 5. Remove obsolete files from previous version on update
             if (isUpdate)
             {
@@ -134,6 +176,7 @@ namespace TzarHD
                 }
             }
 
+            Report("Creating Tzar_.exe …", 0.45f);
             // 6. Create Tzar_.exe copy on GOG installs to bypass GOG's EmulateHeap SDB shim
             //    (which breaks Win11 MIDI device enumeration in winmmbase.dll). Tracked in files.txt.
             string tzarExe = Path.Combine(gameDir, "Tzar.exe");
@@ -147,20 +190,26 @@ namespace TzarHD
             // Record runtime-created files so uninstall deletes them cleanly
             foreach (string rf in RuntimeFiles) newFiles.Add(rf);
 
+            Report("Applying settings …", 0.55f);
             // 7. Apply settings (writes TzarHD.ini, ddraw.ini, tzar.ini, widens HUD BMP + LAYOUT.INI)
             var scr = Screen.PrimaryScreen.Bounds;
             cfg.ApplyToGame(gameDir, scr.Width, scr.Height);
 
+            Report("Copying setup for uninstall …", 0.64f);
             // 8. Copy self to _HDPatch\TzarHD_Setup.exe
             string selfExe = Assembly.GetExecutingAssembly().Location;
             string uninstExe = Path.Combine(hdDir, AppInfo.SetupExeName);
             if (!selfExe.Equals(uninstExe, StringComparison.OrdinalIgnoreCase))
                 FileUtil.WriteAtomic(uninstExe, File.ReadAllBytes(selfExe));
 
+            Report("Creating shortcuts …", 0.73f);
             // 9. Shortcuts (use high-res icon from installed game folder, never ship game art)
             string launcherExe = Path.Combine(gameDir, AppInfo.LauncherExeName);
-            string gogIco = Path.Combine(gameDir, "goggame-1207659252.ico");
-            string iconLoc = File.Exists(gogIco) ? (gogIco + ",0") : (Path.Combine(gameDir, "Tzar.exe") + ",0");
+            // HD icon built from the player's own title picture (IconArt); else the launcher's embedded icon
+            string hdIco = Path.Combine(hdDir, IconArt.IconFile);
+            bool haveIco = false;
+            try { haveIco = IconArt.CreateFromGame(gameDir, hdIco); } catch (Exception) { }
+            string iconLoc = haveIco ? (hdIco + ",0") : (launcherExe + ",0");
             string gameLnk = Path.Combine(gameDir, "Tzar - HD Launcher.lnk");
             CreateShortcut(gameLnk, launcherExe, "", gameDir, iconLoc);
             newFiles.Add("Tzar - HD Launcher.lnk");
@@ -184,11 +233,13 @@ namespace TzarHD
                 CreateShortcut(Path.Combine(sm, "Tzar HD Patch entfernen.lnk"), uninstExe, "/uninstall /dir=\"" + gameDir + "\"", gameDir, iconLoc);
             }
 
+            Report("Writing file list …", 0.82f);
             // 10. Save files.txt
             var sorted = new List<string>(newFiles);
             sorted.Sort(StringComparer.OrdinalIgnoreCase);
             FileUtil.WriteAtomicText(filesTxt, string.Join("\r\n", sorted.ToArray()) + "\r\n", Encoding.UTF8);
 
+            Report("Registering in Apps & Features …", 0.91f);
             // 11. HKCU Apps & Features entry (no admin needed)
             try
             {
@@ -210,6 +261,7 @@ namespace TzarHD
             }
             catch { }
 
+            Report("Done.", 1f);
             return null;
         }
 
@@ -217,11 +269,14 @@ namespace TzarHD
         {
             if (Process.GetProcessesByName("Tzar").Length > 0 || Process.GetProcessesByName("Tzar_").Length > 0)
                 return L.T("Bitte zuerst Tzar beenden.", "Please close Tzar first.");
+            if (LauncherRunning(gameDir))
+                return L.T("Bitte schließe zuerst den HD Launcher.", "Please close the HD Launcher first.");
 
             string hdDir = Path.Combine(gameDir, "_HDPatch");
             string bakDir = Path.Combine(hdDir, "backup");
             string filesTxt = Path.Combine(hdDir, "files.txt");
 
+            Report("Removing patch files …", 0.00f);
             // 1. Delete installed & runtime files
             if (File.Exists(filesTxt))
             {
@@ -234,6 +289,7 @@ namespace TzarHD
                 }
             }
 
+            Report("Restoring original files …", 0.17f);
             // 2. Restore backed-up originals byte-for-byte
             if (Directory.Exists(bakDir))
             {
@@ -245,10 +301,12 @@ namespace TzarHD
                 }
             }
 
+            Report("Removing empty folders …", 0.33f);
             // 3. Remove empty directories created by patch (Shaders, etc.)
             string shadersDir = Path.Combine(gameDir, "Shaders");
             RemoveEmptyTree(shadersDir);
 
+            Report("Removing shortcuts …", 0.50f);
             // 4. Remove shortcuts ONLY if they point into this gameDir
             string deskLnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Tzar - HD Launcher.lnk");
             RemoveShortcutIfTargetIn(deskLnk, gameDir);
@@ -261,6 +319,7 @@ namespace TzarHD
                 RemoveEmptyTree(smDir);
             }
 
+            Report("Removing _HDPatch …", 0.67f);
             // 5. Remove _HDPatch folder
             if (Directory.Exists(hdDir))
             {
@@ -271,6 +330,7 @@ namespace TzarHD
                 }
             }
 
+            Report("Removing Apps & Features entry …", 0.83f);
             // 6. Remove HKCU Uninstall entry ONLY if it points to this gameDir
             try
             {
@@ -286,6 +346,7 @@ namespace TzarHD
             }
             catch { }
 
+            Report("Done.", 1f);
             return null;
         }
 

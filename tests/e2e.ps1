@@ -2,7 +2,6 @@ $ErrorActionPreference = 'Stop'
 $root     = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $setupExe = Join-Path $root 'out\TzarHD_Setup.exe'
 $gameDir  = Join-Path $root 'testgame'
-$origHash = Join-Path $root 'docs\original-hashes.txt'
 $regKey   = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\TzarHDPatch'
 
 function Get-TreeHashes($dir) {
@@ -14,12 +13,7 @@ function Get-TreeHashes($dir) {
     return $map
 }
 
-function Compare-ToOriginal($dir, $origFile) {
-    $expected = @{}
-    Get-Content $origFile | ForEach-Object {
-        $parts = $_ -split '\|'
-        if ($parts.Length -eq 2) { $expected[$parts[0]] = $parts[1] }
-    }
+function Compare-ToOriginal($dir, $expected) {
     $actual = Get-TreeHashes $dir
     $diffs = @()
     foreach ($k in $expected.Keys) {
@@ -32,11 +26,16 @@ function Compare-ToOriginal($dir, $origFile) {
     return $diffs
 }
 
+# Baseline: the test copy as it is before the patch (works for any language / store version of the game)
+if (Test-Path (Join-Path $gameDir '_HDPatch')) { throw "testgame already has the patch installed - start from a clean copy" }
+$baseline = Get-TreeHashes $gameDir
+Write-Host "Baseline: $($baseline.Count) original files"
+
 Write-Host "=== E2E 1: Fresh silent install ==="
 $p = Start-Process -FilePath $setupExe -ArgumentList "/install /silent /nodesktop /nostartmenu /dir=`"$gameDir`"" -Wait -PassThru
 if ($p.ExitCode -ne 0) { throw "Install failed with exit code $($p.ExitCode)" }
 
-foreach ($f in @('wsock32.dll','ddraw.dll','ddraw.ini','dsound.dll','dsoal-aldrv.dll','TzarHD_Launcher.exe','TzarHD.ini','Tzar - HD Launcher.lnk','_HDPatch\TzarHD_Setup.exe')) {
+foreach ($f in @('wsock32.dll','ddraw.dll','ddraw.ini','dsound.dll','dsoal-aldrv.dll','alsoft.ini','TzarHD_Launcher.exe','TzarHD.ini','Tzar_.exe','Tzar - HD Launcher.lnk','_HDPatch\TzarHD_Setup.exe','_HDPatch\tzar-hd.ico')) {
     if (-not (Test-Path (Join-Path $gameDir $f))) { throw "Expected installed file missing: $f" }
 }
 if (-not (Test-Path $regKey)) { throw "HKCU Uninstall registry key missing" }
@@ -64,9 +63,9 @@ if ($p.ExitCode -ne 0) { throw "Uninstall failed with exit code $($p.ExitCode)" 
 Start-Sleep -Milliseconds 500
 
 if (Test-Path $regKey) { throw "HKCU Uninstall registry key was not removed!" }
-$diffs = Compare-ToOriginal $gameDir $origHash
+$diffs = Compare-ToOriginal $gameDir $baseline
 if ($diffs.Count -gt 0) {
     $diffs | Select-Object -First 20 | Write-Host
     throw "Uninstall NOT byte-identical! $($diffs.Count) difference(s)."
 }
-Write-Host "PASS: 0 differences across all 2,942 original files and registry cleanly restored!"
+Write-Host "PASS: 0 differences across all $($baseline.Count) original files and registry cleanly restored!"

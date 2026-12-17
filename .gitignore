@@ -20,3 +20,5 @@ Werkzeuge/
 *.obj
 *.lib
 *.exp
+docs/mockups/
+payload/v103/

@@ -1,8 +1,10 @@
 # Tzar: The Burden of the Crown – HD Patch & Launcher
 
-An unofficial HD patch and retro-styled launcher for **Tzar: The Burden of the Crown** (GOG / Steam, v1.10) on Windows 10 and 11. It fixes the startup configuration error, restores widescreen gameplay (16:9 and 16:10) with an automatically widened HUD frame, brings back MIDI music on Windows 11 and official EAX 3D audio, and uninstalls cleanly byte for byte.
+An unofficial HD patch and launcher for **Tzar: The Burden of the Crown** (GOG / Steam, v1.10) on Windows 10 and 11. It fixes the startup configuration error, restores widescreen gameplay (16:9 and 16:10) with an automatically widened HUD frame, brings back MIDI music on Windows 11 and official EAX 3D audio, and uninstalls cleanly byte for byte.
 
 *Inoffizieller HD-Patch mit eigenem Launcher für Tzar: The Burden of the Crown unter Windows 10/11 – deutsche Kurzfassung unten.*
+
+![Tzar HD Launcher – Start page](docs/screens/launcher_start_en.png)
 
 ![Tzar HD Launcher – Graphics page](docs/screens/launcher_graphics_en.png)
 
@@ -16,7 +18,7 @@ An unofficial HD patch and retro-styled launcher for **Tzar: The Burden of the C
 | **MIDI music on Windows 11 (GOG)** | Bypasses GOG's `EmulateHeap` compatibility shim (`goggame.sdb`) via `Tzar_.exe` without admin rights, restoring `midiOutGetNumDevs()` and full 10-track rotation (`CDAUDIO=0`, `STARTSONG=1`, `ENDSONG=10`) |
 | **Official EAX 3D audio** | Bundled `DSOAL` + `OpenAL Soft` restoring the game's built-in DirectSound3D / EAX support |
 | **Logo videos** | Optional skip of publisher/developer logo videos (`SkipLogos=1`), keeping the game intro intact (optional `SkipIntro=1`) |
-| **Launcher & Setup** | Year-2000 themed WinForms launcher (DE/EN, DPI-aware, built-in GitHub release updater with SHA-256 check) and single-file setup with byte-exact uninstall |
+| **Launcher & Setup** | Parchment-coloured "blades" launcher (sliding pages, faint backdrop from your own game, keyboard / mouse / controller, DE/EN, sharp at any DPI, update check at start with SHA-256-verified updates) and a single-file setup in the same look with byte-exact uninstall |
 
 ## Installation
 
@@ -38,8 +40,8 @@ Requirements on Windows:
 
 Outputs:
 - `out\wsock32.dll` – 32-bit zero-CRT in-memory patch proxy
-- `out\TzarHD_Launcher.exe` – C# WinForms HD launcher (`/play`, `/apply`, `/snapshot=<dir>`, `/lang=de|en`, `/update`)
-- `out\TzarHD_Setup.exe` – single-file installer with embedded `payload.zip` (`/install`, `/uninstall`, `/dir="<path>"`, `/silent`, `/nodesktop`, `/nostartmenu`, `/lang=de|en`)
+- `out\TzarHD_Launcher.exe` – C# WinForms HD launcher (`/play`, `/apply`, `/update`, `/lang=de|en`, test switches `/snapshot=<dir> [/scale=2]`, `/bench=<file> [/scale=2]`, `/sounds=<dir>`)
+- `out\TzarHD_Setup.exe` – single-file installer with embedded `payload.zip` (`/install`, `/uninstall`, `/dir="<path>"`, `/silent`, `/nodesktop`, `/nostartmenu`, `/lang=de|en`, `/snapshot=<dir> [/scale=2]`)
 - `out\release\TzarHD_Patch_<version>.zip` and `TzarHD_Setup.exe.sha256`
 
 Version is defined in `src/common/Text.cs` (`AppInfo.Version`) and `build.ps1`. Run `.\tests\e2e.ps1` against a local `testgame\` copy to verify fresh install, settings preservation on update, and byte-exact uninstall (0 MD5 differences).
@@ -49,16 +51,18 @@ Version is defined in `src/common/Text.cs` (`AppInfo.Version`) and `build.ps1`. 
 ```text
 src/
   proxy/      wsock32.c (32-bit zero-CRT in-memory patcher + native ws2_32 forwarders)
-  common/     Text.cs, Files.cs (INI, Game detection, 16-bit HUD widener), Theme.cs
-  launcher/   Banner.cs, Updater.cs, LauncherForm.cs, LauncherProgram.cs
-  setup/      Installer.cs, SetupProgram.cs
+  common/     Text.cs, Files.cs (INI, Game detection, 16-bit HUD widener), Theme.cs (fonts), IconArt.cs (HD icon)
+  ui/         BladeUi.cs (blade drawing + DPI), GlyphIcon.cs (keys / pad buttons), MenuSounds.cs, Pad.cs, CrownArt.cs (drawn crown)
+  launcher/   Updater.cs, LauncherForm.cs, LauncherProgram.cs, res/labs.png
+  setup/      Installer.cs, SetupForm.cs, SetupProgram.cs
+tools/        IconTool.cs (fallback icon for the EXEs; icon previews)
 payload/
   licenses/   Third-party license texts (cnc-ddraw, DSOAL, OpenAL Soft)
 tests/        e2e.ps1 (install -> update -> byte-exact MD5 uninstall check)
 build.ps1     End-to-end build and release packager
 ```
 
-Game files are not part of the repository. Banner artwork, shortcut icons, and widened HUD frames are read from the player's own installation at runtime/install time.
+Game files are not part of the repository. The launcher's faint backdrop, the HD icon (built at install time from the game's title picture, with drawn lettering) and the widened HUD frames come from the player's own installation; the EXEs only carry a drawn fallback icon.
 
 ## Technical notes
 
@@ -68,11 +72,11 @@ Game files are not part of the repository. Banner artwork, shortcut icons, and w
 
 ## Credits
 
-- **cnc-ddraw** by FunkyFr3sh – BSD-2-Clause
-- **DSOAL** & **OpenAL Soft** – LGPL-2.0
+- **cnc-ddraw** by FunkyFr3sh – MIT
+- **DSOAL** (LGPL-2.1) & **OpenAL Soft** (LGPL-2.0)
 - Widescreen dirty-rect analysis informed by [ttbotc_resolution_mod](https://github.com/bruno-gelb/ttbotc_resolution_mod)
 - *Tzar: The Burden of the Crown* © Haemimont Games / Infinite Loop
-- Made by BockwurstWilly · Licence: PolyForm Noncommercial 1.0.0
+- Made by BockwurstWilly using generative AI · Licence: PolyForm Noncommercial 1.0.0
 
 ## Deutsch (Kurzfassung)
 

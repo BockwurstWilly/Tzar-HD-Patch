@@ -169,6 +169,28 @@ namespace TzarHD
 
     public static class Game
     {
+        /// <summary>
+        /// Picture for the launcher's faint backdrop, read from the player's own installation at runtime (the open
+        /// chronicle of the credits screen; it carries no localised text). Null if missing.
+        /// </summary>
+        public static System.Drawing.Bitmap LoadBackdrop(string gameDir)
+        {
+            if (string.IsNullOrEmpty(gameDir)) return null;
+            foreach (var rel in new[] { @"IMAGES\SCREENS\S_CREDITS\BACK.BMP", @"IMAGES\SCREENS\S_SCRPLAY\BACK1.BMP" })
+            {
+                var p = Path.Combine(gameDir, rel);
+                if (!File.Exists(p)) continue;
+                try
+                {
+                    using (var fs = File.OpenRead(p))
+                    using (var tmp = System.Drawing.Image.FromStream(fs))
+                        return new System.Drawing.Bitmap(tmp);
+                }
+                catch (Exception) { }
+            }
+            return null;
+        }
+
         public static string FindInstallDir(string preferredDir = null)
         {
             var candidates = new List<string>();
@@ -337,7 +359,7 @@ namespace TzarHD
         public int ScrollSpeed = 2;
         public string LauncherLang = "auto";
         public bool UpdateCheck = true;
-        public string UpdateLast = "";
+        public bool Sounds = true;                // launcher menu sounds
 
         public static int ResolveWidth(string mode, int screenW, int screenH)
         {
@@ -372,7 +394,7 @@ namespace TzarHD
                 s.SkipIntro = hd.GetBool("Fixes", "SkipIntro", s.SkipIntro);
                 s.LauncherLang = hd.Get("Launcher", "Language", s.LauncherLang);
                 s.UpdateCheck = hd.GetBool("Launcher", "UpdateCheck", s.UpdateCheck);
-                s.UpdateLast = hd.Get("Launcher", "UpdateLast", s.UpdateLast);
+                s.Sounds = hd.GetBool("Launcher", "Sounds", s.Sounds);
             }
             else if (File.Exists(ddIniPath))
             {
@@ -424,7 +446,7 @@ namespace TzarHD
             hd.Set("Fixes", "SkipIntro", SkipIntro ? "1" : "0");
             hd.Set("Launcher", "Language", LauncherLang);
             hd.Set("Launcher", "UpdateCheck", UpdateCheck ? "1" : "0");
-            if (!string.IsNullOrEmpty(UpdateLast)) hd.Set("Launcher", "UpdateLast", UpdateLast);
+            hd.Set("Launcher", "Sounds", Sounds ? "1" : "0");
             hd.Save(Path.Combine(gameDir, "TzarHD.ini"));
 
             // 2. ddraw.ini (cnc-ddraw)

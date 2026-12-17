@@ -1,6 +1,6 @@
 =======================================================================
-  Tzar: The Burden of the Crown – HD Patch v1.0.3
-  Made by BockwurstWilly · PolyForm Noncommercial 1.0.0
+  Tzar: The Burden of the Crown – HD Patch v1.1.0
+  Made by BockwurstWilly using generative AI · PolyForm Noncommercial 1.0.0
 =======================================================================
 
 DEUTSCH
@@ -18,7 +18,8 @@ Was der HD-Patch macht:
   im Original keine eigene Musik; die Musik startet im Spiel nach ca.
   10 Sekunden.
 - Stellt offizielles EAX 3D-Audio über DSOAL + OpenAL Soft wieder her.
-- Eigener HD-Launcher (DE/EN) mit täglicher Update-Prüfung ohne Popup.
+- Eigener HD-Launcher (DE/EN, Maus, Tastatur oder Controller) mit
+  Update-Prüfung beim Start (abschaltbar, ohne Popup).
 
 Installation & Deinstallation:
 1. TzarHD_Setup.exe starten (keine Adminrechte nötig) und Spielordner
@@ -45,7 +46,8 @@ What the HD Patch does:
   Note: The original main menu has no music; in-game music starts about
   10 seconds into a mission or skirmish.
 - Restores official EAX 3D audio via DSOAL + OpenAL Soft.
-- Custom HD Launcher (EN/DE) with silent daily update check (no popups).
+- Custom HD Launcher (EN/DE, mouse, keyboard or controller) with an
+  update check at start (can be turned off, no popups).
 
 Installation & Uninstallation:
 1. Run TzarHD_Setup.exe (no admin rights required) and confirm your
@@ -57,5 +59,5 @@ Installation & Uninstallation:
 
 -----------------------------------------------------------------------
 Third-party components (licenses in "Lizenzen - Licenses"):
-- cnc-ddraw (FunkyFr3sh, BSD-2-Clause)
-- DSOAL & OpenAL Soft (LGPL-2.0)
+- cnc-ddraw (FunkyFr3sh, MIT)
+- DSOAL (LGPL-2.1) & OpenAL Soft (LGPL-2.0)

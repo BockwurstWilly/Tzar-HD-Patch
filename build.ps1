@@ -1,8 +1,11 @@
+# -PrebuiltProxy <path>: use an already built wsock32.dll (e.g. from the previous release) on a PC without
+#                   VS 2022 Build Tools; only when src\proxy is unchanged since that build.
+param([string]$PrebuiltProxy)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $out  = Join-Path $root 'out'
 $rel  = Join-Path $out 'release'
-$ver  = '1.0.3'
+$ver  = '1.1.0'
 
 New-Item -ItemType Directory -Force -Path $out, $rel | Out-Null
 
@@ -16,25 +19,39 @@ if ($actualSha -ne $expectedSha) {
 Write-Host "[1/5] Third-party SHA-256 verified."
 
 # 2. Build 32-bit zero-CRT wsock32.dll proxy
-$vcvars = 'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars32.bat'
-if (-not (Test-Path $vcvars)) { throw "VS 2022 BuildTools vcvars32.bat not found." }
-$proxySrc = Join-Path $root 'src\proxy\wsock32.c'
 $proxyDll = Join-Path $out 'wsock32.dll'
-$proxyObj = Join-Path $out 'wsock32.obj'
-cmd /c "call `"$vcvars`" >nul && cl /nologo /O2 /GS- /W4 /WX /LD `"$proxySrc`" /Fe:`"$proxyDll`" /Fo:`"$proxyObj`" /link /NODEFAULTLIB /ENTRY:DllMain kernel32.lib /OPT:REF /OPT:ICF"
-if ($LASTEXITCODE -ne 0) { throw "Failed to compile wsock32.dll" }
-Write-Host "[2/5] Built wsock32.dll ($((Get-Item $proxyDll).Length) bytes)."
+if ($PrebuiltProxy) {
+    Copy-Item $PrebuiltProxy $proxyDll -Force
+    Write-Host "[2/5] Using prebuilt wsock32.dll ($((Get-Item $proxyDll).Length) bytes, SHA256 $((Get-FileHash $proxyDll -Algorithm SHA256).Hash))."
+} else {
+    $vcvars = 'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars32.bat'
+    if (-not (Test-Path $vcvars)) { throw "VS 2022 BuildTools vcvars32.bat not found (or pass -PrebuiltProxy <prebuilt wsock32.dll>)." }
+    $proxySrc = Join-Path $root 'src\proxy\wsock32.c'
+    $proxyObj = Join-Path $out 'wsock32.obj'
+    cmd /c "call `"$vcvars`" >nul && cl /nologo /O2 /GS- /W4 /WX /LD `"$proxySrc`" /Fe:`"$proxyDll`" /Fo:`"$proxyObj`" /link /NODEFAULTLIB /ENTRY:DllMain kernel32.lib /OPT:REF /OPT:ICF"
+    if ($LASTEXITCODE -ne 0) { throw "Failed to compile wsock32.dll" }
+    Write-Host "[2/5] Built wsock32.dll ($((Get-Item $proxyDll).Length) bytes)."
+}
 
-# 3. Build TzarHD_Launcher.exe
+# 3. Build TzarHD_Launcher.exe (blade UI shared with the setup in src\ui; fallback icon drawn by tools\IconTool.cs)
 $csc = 'C:\Windows\Microsoft.NET\Framework\v4.0.30319\csc.exe'
+$ui = @('src\common\Text.cs', 'src\common\Files.cs', 'src\common\Theme.cs',
+        'src\ui\BladeUi.cs', 'src\ui\GlyphIcon.cs', 'src\ui\MenuSounds.cs', 'src\ui\Pad.cs', 'src\ui\CrownArt.cs', 'src\common\IconArt.cs') |
+      ForEach-Object { Join-Path $root $_ }
+$iconTool = Join-Path $out 'IconTool.exe'
+$appIco = Join-Path $out 'tzar-hd.ico'
+& $csc /nologo /target:exe /optimize+ /codepage:65001 /warnaserror+ /out:"$iconTool" /r:System.Drawing.dll `
+    (Join-Path $root 'src\common\IconArt.cs') (Join-Path $root 'tools\IconTool.cs')
+if ($LASTEXITCODE -ne 0) { throw "Failed to compile IconTool.exe" }
+& $iconTool fallback $appIco
+if ($LASTEXITCODE -ne 0) { throw "IconTool failed" }
+
 $launcherExe = Join-Path $out 'TzarHD_Launcher.exe'
 & $csc /nologo /target:winexe /optimize+ /codepage:65001 /warnaserror+ `
-    /out:"$launcherExe" `
+    /out:"$launcherExe" /win32icon:"$appIco" `
+    /resource:"$(Join-Path $root 'src\launcher\res\labs.png'),labs.png" /resource:"$appIco,tzar-hd.ico" `
     /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll `
-    (Join-Path $root 'src\common\Text.cs') `
-    (Join-Path $root 'src\common\Files.cs') `
-    (Join-Path $root 'src\common\Theme.cs') `
-    (Join-Path $root 'src\launcher\Banner.cs') `
+    $ui `
     (Join-Path $root 'src\launcher\Updater.cs') `
     (Join-Path $root 'src\launcher\LauncherForm.cs') `
     (Join-Path $root 'src\launcher\LauncherProgram.cs')
@@ -52,7 +69,7 @@ Copy-Item (Join-Path $root 'payload\cnc-ddraw\extracted\ddraw.dll') (Join-Path $
 Copy-Item (Join-Path $root 'payload\cnc-ddraw\extracted\Shaders') (Join-Path $stage 'Shaders') -Recurse
 Copy-Item (Join-Path $root 'payload\dsoal\dsound.dll') (Join-Path $stage 'dsound.dll')
 Copy-Item (Join-Path $root 'payload\dsoal\dsoal-aldrv.dll') (Join-Path $stage 'dsoal-aldrv.dll')
-Copy-Item (Join-Path $root 'payload\dsoal\alsoft.ini') (Join-Path $stage 'alsoft.ini')
+Copy-Item (Join-Path $root 'payload\alsoft.ini') (Join-Path $stage 'alsoft.ini')
 Copy-Item (Join-Path $root 'THIRD-PARTY.txt') (Join-Path $stage 'doc\THIRD-PARTY.txt')
 Copy-Item (Join-Path $root 'payload\licenses\*') (Join-Path $stage 'doc\licenses\')
 
@@ -65,13 +82,12 @@ Write-Host "[4/5] Packed payload.zip ($((Get-Item $payloadZip).Length) bytes)."
 # 5. Build single-file TzarHD_Setup.exe with embedded payload.zip
 $setupExe = Join-Path $out 'TzarHD_Setup.exe'
 & $csc /nologo /target:winexe /optimize+ /codepage:65001 /warnaserror+ `
-    /out:"$setupExe" `
-    /resource:"$payloadZip,payload.zip" `
+    /out:"$setupExe" /win32icon:"$appIco" `
+    /resource:"$payloadZip,payload.zip" /resource:"$appIco,tzar-hd.ico" `
     /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.IO.Compression.dll `
-    (Join-Path $root 'src\common\Text.cs') `
-    (Join-Path $root 'src\common\Files.cs') `
-    (Join-Path $root 'src\common\Theme.cs') `
+    $ui `
     (Join-Path $root 'src\setup\Installer.cs') `
+    (Join-Path $root 'src\setup\SetupForm.cs') `
     (Join-Path $root 'src\setup\SetupProgram.cs')
 if ($LASTEXITCODE -ne 0) { throw "Failed to compile TzarHD_Setup.exe" }
 

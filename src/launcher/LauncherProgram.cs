@@ -8,18 +8,17 @@ namespace TzarHD
 {
     internal static class LauncherProgram
     {
-        [DllImport("user32.dll")]
-        private static extern bool SetProcessDPIAware();
-
         [STAThread]
         private static int Main(string[] args)
         {
-            try { SetProcessDPIAware(); } catch { }
+            BladeDpi.Enable();
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
 
             bool play = false, apply = false, update = false;
-            string snapshotDir = null, langOverride = null, dirOverride = null;
+            string benchFile = null;
+            string snapshotDir = null, langOverride = null, dirOverride = null, soundsDir = null;
+            float snapScale = 1f;
 
             foreach (string a in args)
             {
@@ -29,6 +28,17 @@ namespace TzarHD
                 else if (a.StartsWith("/snapshot=", StringComparison.OrdinalIgnoreCase)) snapshotDir = a.Substring(10).Trim('"');
                 else if (a.StartsWith("/lang=", StringComparison.OrdinalIgnoreCase)) langOverride = a.Substring(6).Trim('"');
                 else if (a.StartsWith("/dir=", StringComparison.OrdinalIgnoreCase)) dirOverride = a.Substring(5).Trim('"');
+                else if (a.StartsWith("/sounds=", StringComparison.OrdinalIgnoreCase)) soundsDir = a.Substring(8).Trim('"');
+                else if (a.StartsWith("/bench=", StringComparison.OrdinalIgnoreCase)) benchFile = a.Substring(7).Trim('"');
+                else if (a.StartsWith("/scale=", StringComparison.OrdinalIgnoreCase))
+                    float.TryParse(a.Substring(7), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out snapScale);
+            }
+
+            if (soundsDir != null)
+            {
+                // writes the synthesised menu sounds as WAV files to listen to them
+                MenuSounds.Export(soundsDir);
+                return 0;
             }
 
             string gameDir = Game.FindInstallDir(dirOverride);
@@ -71,17 +81,21 @@ namespace TzarHD
 
             using (var form = new LauncherForm(gameDir, cfg))
             {
-                if (snapshotDir != null)
+                if (benchFile != null)
                 {
-                    form.ShowInTaskbar = false;
-                    form.StartPosition = FormStartPosition.Manual;
-                    form.Location = new System.Drawing.Point(-32000, -32000);
-                    form.Show();
-                    form.RenderSnapshots(snapshotDir);
-                    form.Close();
+                    // like Ballance: one line per scale (100 % and 200 %), or only the scale given with /scale=
+                    var lines = new System.Collections.Generic.List<string>();
+                    foreach (var sc in snapScale != 1f && snapScale > 0 ? new[] { snapScale } : new[] { 1f, 2f })
+                        using (var f = new LauncherForm(gameDir, cfg)) lines.Add(f.Bench(sc));
+                    File.WriteAllLines(benchFile, lines);
                     return 0;
                 }
-                form.Shown += delegate { form.TriggerDailyUpdateCheck(); };
+                if (snapshotDir != null)
+                {
+                    form.SnapshotScale = snapScale > 0 ? snapScale : 1f;
+                    form.Snapshot(snapshotDir);
+                    return 0;
+                }
                 Application.Run(form);
             }
             return 0;
