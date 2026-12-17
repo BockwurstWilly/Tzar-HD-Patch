@@ -106,6 +106,12 @@ namespace TzarHD
         /// <summary>Silver strip with tab and vertical label. Returns its click area.</summary>
         public RectangleF DrawStrip(Graphics g, string title, bool left, float edge, int index)
         {
+            // Only a band of about S around the edge is ever visible (the neighbouring strip covers the rest), but the
+            // shape reaches the window border. Clipping to that band draws the same pixels and saves most of the work
+            // (at 200 % six nearly full-window fills per frame made the sliding stutter).
+            var outer = g.Save();
+            float m = C + TB + 6;
+            g.IntersectClip(left ? new RectangleF(edge - S - m, 0, S + 2 * m, H) : new RectangleF(edge - m, 0, S + 2 * m, H));
             using (var path = left ? LeftShape(edge) : RightShape(edge))
             {
                 float a, b;
@@ -155,6 +161,7 @@ namespace TzarHD
                 g.DrawString(label, f, ink, 0, -sz.Height / 2);
             }
             g.Restore(st);
+            g.Restore(outer);
             return left ? new RectangleF(index * S, 0, S + TB, H) : new RectangleF(edge - TB, 0, S + TB, H);
         }
 

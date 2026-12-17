@@ -86,7 +86,8 @@ namespace TzarHD
                     // like Ballance: one line per scale (100 % and 200 %), or only the scale given with /scale=
                     var lines = new System.Collections.Generic.List<string>();
                     foreach (var sc in snapScale != 1f && snapScale > 0 ? new[] { snapScale } : new[] { 1f, 2f })
-                        using (var f = new LauncherForm(gameDir, cfg)) lines.Add(f.Bench(sc));
+                        foreach (var oldWay in new[] { true, false })
+                            using (var f = new LauncherForm(gameDir, cfg)) lines.Add(f.Bench(sc, oldWay));
                     File.WriteAllLines(benchFile, lines);
                     return 0;
                 }

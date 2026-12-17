@@ -1,5 +1,5 @@
 =======================================================================
-  Tzar: The Burden of the Crown – HD Patch v1.1.0
+  Tzar: The Burden of the Crown – HD Patch v1.1.1
   Made by BockwurstWilly using generative AI · PolyForm Noncommercial 1.0.0
 =======================================================================
 

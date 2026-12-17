@@ -293,8 +293,69 @@ namespace TzarHD
         {
             float edge = left ? (i + 1) * S : edgeX[i];
             int idx = i;
-            var r = canvas.DrawStrip(g, pages[i].Title, left, edge, i);
+            RectangleF r;
+            if (sliding && !snapshotMode && !noCache) r = DrawStripCached(g, i, left, edge);
+            else r = canvas.DrawStrip(g, pages[i].Title, left, edge, i);
             hits.Add(new Hit { R = r, OnClick = () => SelectPage(idx) });
+        }
+
+        // While sliding the strips are drawn from prepared pictures too (Guide 3.2 / Martian Gothic HD 1.3.2): a strip
+        // only shifts sideways with its edge, so one picture of its visible band per strip and side is enough.
+        readonly Dictionary<int, Bitmap> stripCache = new Dictionary<int, Bitmap>();
+        float stripScale;
+
+        /// <summary>Quiet time: prepare one missing strip picture (all strips, both sides), so no slide starts with a hitch.</summary>
+        void PrepareOneStrip()
+        {
+            for (int i = 0; i < pages.Count; i++)
+                foreach (var left in new[] { true, false })
+                    if (!stripCache.ContainsKey(i * 2 + (left ? 1 : 0))) { StripPicture(i, left); return; }
+        }
+
+        RectangleF DrawStripCached(Graphics g, int i, bool left, float edge)
+        {
+            float m = C + TB + 6;
+            float e0 = left ? S + m : m;   // the edge inside the picture; the band starts at 0
+            var bmp = StripPicture(i, left);
+            int pw = bmp.Width, ph = bmp.Height;
+            float x = (float)Math.Round((edge - e0) * renderScale) / renderScale;   // whole device pixels
+            var st = g.Save();
+            g.InterpolationMode = InterpolationMode.NearestNeighbor;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            g.CompositingQuality = CompositingQuality.HighSpeed;
+            g.DrawImage(bmp, new RectangleF(x, 0, pw / renderScale, H), new RectangleF(0, 0, pw, ph), GraphicsUnit.Pixel);
+            g.Restore(st);
+            return left ? new RectangleF(i * S, 0, S + TB, H) : new RectangleF(edge - TB, 0, S + TB, H);
+        }
+
+        Bitmap StripPicture(int i, bool left)
+        {
+            float m = C + TB + 6, bandW = S + 2 * m;
+            float e0 = left ? S + m : m;
+            int pw = (int)Math.Ceiling(bandW * renderScale), ph = (int)Math.Round(H * renderScale);
+            if (stripScale != renderScale)
+            {
+                foreach (var b in stripCache.Values) b.Dispose();
+                stripCache.Clear();
+                stripScale = renderScale;
+            }
+            int key = i * 2 + (left ? 1 : 0);
+            Bitmap bmp;
+            if (!stripCache.TryGetValue(key, out bmp))
+            {
+                bmp = new Bitmap(pw, ph, PixelFormat.Format32bppPArgb);
+                bmp.SetResolution(96, 96);
+                using (var sg = Graphics.FromImage(bmp))
+                {
+                    sg.SmoothingMode = SmoothingMode.AntiAlias;
+                    sg.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+                    sg.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                    sg.ScaleTransform(renderScale, renderScale);
+                    canvas.DrawStrip(sg, pages[i].Title, left, e0, i);
+                }
+                stripCache[key] = bmp;
+            }
+            return bmp;
         }
 
         // While a blade slides its content does not change, it only moves: it is drawn once into this bitmap (at its
@@ -356,8 +417,10 @@ namespace TzarHD
             {
                 if (i < 0 || i >= pages.Count || slideCache.ContainsKey(i)) continue;
                 slideCache[i] = BuildSlideCache(i);
-                break;   // one per idle call, the window stays responsive
+                renderScale = keep;
+                return;   // one per idle call, the window stays responsive
             }
+            PrepareOneStrip();
             renderScale = keep;
         }
 
@@ -373,16 +436,15 @@ namespace TzarHD
                     slideCache[cur] = cache = BuildSlideCache(cur);
                 // whole device pixels, so the picture stays sharp while it moves
                 float dx = (float)Math.Round((edgeX[cur] - target) * renderScale) / renderScale;
-                using (var shape = canvas.RightShape(edgeX[cur]))
-                {
-                    var st = g.Save();
-                    g.SetClip(shape);
-                    g.InterpolationMode = InterpolationMode.NearestNeighbor;
-                    g.PixelOffsetMode = PixelOffsetMode.Half;
-                    g.CompositingQuality = CompositingQuality.HighSpeed;
-                    g.DrawImage(cache, new RectangleF(dx, 0, W, H), new RectangleF(0, 0, pw, ph), GraphicsUnit.Pixel);
-                    g.Restore(st);
-                }
+                // no clip path: the picture already has the blade's shape (transparent outside); only from the blade's edge
+                var st = g.Save();
+                g.InterpolationMode = InterpolationMode.NearestNeighbor;
+                g.PixelOffsetMode = PixelOffsetMode.Half;
+                g.CompositingQuality = CompositingQuality.HighSpeed;
+                int sx = Math.Max(0, (int)Math.Floor((target - C - TB - 2) * renderScale));
+                float lx = sx / renderScale;
+                g.DrawImage(cache, new RectangleF(lx + dx, 0, W - lx, H), new RectangleF(sx, 0, pw - sx, ph), GraphicsUnit.Pixel);
+                g.Restore(st);
                 return;
             }
             DrawActiveAt(g, edgeX[cur]);
@@ -824,7 +886,7 @@ namespace TzarHD
 
         Bitmap backdrop;
         Bitmap[] bladeCache;
-        static readonly bool noCache = Environment.GetEnvironmentVariable("TZARHD_NOCACHE") == "1";
+        bool noCache = Environment.GetEnvironmentVariable("TZARHD_NOCACHE") == "1";   // /bench: old way (full render per frame)
         float bladeCacheScale;
 
         /// <summary>
@@ -1080,8 +1142,9 @@ namespace TzarHD
         /// Slides through every page like LB/RB and back, renders each animation frame off screen at the given scale (as
         /// the window would) and returns the time per frame (same measurement as the Ballance HD launcher).
         /// </summary>
-        public string Bench(float s)
+        public string Bench(float s, bool oldWay)
         {
+            noCache = oldWay;
             renderScale = s;
             sounds.Enabled = false;
             padTimer.Stop();
@@ -1120,8 +1183,8 @@ namespace TzarHD
             }
             times.Sort();
             return string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                "scale {0}: {1} frames, median {2:0.0} ms, 90 % {3:0.0} ms, max {4:0.0} ms (timer 15 ms)",
-                s, times.Count, times[times.Count / 2], times[times.Count * 9 / 10], times[times.Count - 1]);
+                "scale {0}, {5}: {1} frames, median {2:0.0} ms, 90 % {3:0.0} ms, max {4:0.0} ms (timer 15 ms)",
+                s, times.Count, times[times.Count / 2], times[times.Count * 9 / 10], times[times.Count - 1], oldWay ? "old way (full render)" : "prepared pictures");
         }
 
         void OnIdleForBench(int around)
@@ -1131,6 +1194,7 @@ namespace TzarHD
             if (slideScale != renderScale) { DropSlideCache(); slideScale = renderScale; }
             foreach (var i in new[] { around + 1, around - 1 })
                 if (i >= 0 && i < pages.Count && !slideCache.ContainsKey(i)) slideCache[i] = BuildSlideCache(i);
+            for (int k = 0; k < pages.Count * 2; k++) PrepareOneStrip();
         }
 
         // ------------------------------------------------------------------ /snapshot
@@ -1184,6 +1248,7 @@ namespace TzarHD
                 if (backdrop != null) backdrop.Dispose();
                 if (bladeCache != null) foreach (var b in bladeCache) if (b != null) b.Dispose();
                 DropSlideCache();
+                foreach (var b in stripCache.Values) b.Dispose();
                 if (backBuffer != null) backBuffer.Dispose();
             }
             base.Dispose(disposing);

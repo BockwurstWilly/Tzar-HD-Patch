@@ -1,4 +1,4 @@
-﻿Tzar: The Burden of the Crown - HD Patch (v1.1.0)
+﻿Tzar: The Burden of the Crown - HD Patch (v1.1.1)
 Third-Party Components & Licenses
 
 1. cnc-ddraw (by FunkyFr3sh)
